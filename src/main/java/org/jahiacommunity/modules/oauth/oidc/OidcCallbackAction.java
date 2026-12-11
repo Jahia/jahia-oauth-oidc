@@ -79,8 +79,9 @@ public class OidcCallbackAction extends Action {
                                 .filter(cookie -> cookie.getName().equals(cookieName))
                                 .map(Cookie::getValue)
                                 .findFirst()).orElse(null);
-                        if (!StringUtils.startsWithIgnoreCase(cookieRedirect, "/")) {
-                            logger.error("Invalid cookie {}={}", cookieName, cookieRedirect);
+                        if (!ReturnPath.isLocalPath(cookieRedirect)) {
+                            // the value is browser-controlled: log the cookie name only
+                            logger.warn("Ignoring the return cookie {}: its value is not a local path", cookieName);
                         } else {
                             returnUrl = cookieRedirect;
                         }
