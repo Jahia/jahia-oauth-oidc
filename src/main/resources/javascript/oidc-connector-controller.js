@@ -77,6 +77,7 @@
                         vm.connectorHasSettings = false;
                         vm.enabled = false;
                         vm.authentication = 'basic';
+                        vm.withPKCE = true;
                         vm.returnMode = 'homepage';
                     }
                 })
