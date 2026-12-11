@@ -55,4 +55,15 @@ describe('OIDC callback error handling', () => {
         cy.visit(pageUrl(siteKey, 'oidc'));
         assertIsGuest();
     });
+
+    it('Should reject a callback whose state was not issued to this session', () => {
+        // The state is a random value bound to the session by oidc-connect: any other value is refused.
+        cy.request({
+            url: `${actionUrl(siteKey, 'oidc', 'oidc-callback')}?code=${faker.string.uuid()}&state=${faker.string.uuid()}`,
+            failOnStatusCode: false
+        }).its('status').should('eq', 400);
+
+        cy.visit(pageUrl(siteKey, 'oidc'));
+        assertIsGuest();
+    });
 });
