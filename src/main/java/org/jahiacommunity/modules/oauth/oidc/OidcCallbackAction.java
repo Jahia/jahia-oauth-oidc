@@ -48,8 +48,11 @@ public class OidcCallbackAction extends Action {
 
     @Override
     public ActionResult doExecute(HttpServletRequest httpServletRequest, RenderContext renderContext, Resource resource, JCRSessionWrapper session, Map<String, List<String>> parameters, URLResolver urlResolver) {
-        if (parameters.containsKey(JahiaOAuthConstants.STATE) && !getRequiredParameter(parameters, JahiaOAuthConstants.STATE).equals(httpServletRequest.getSession(false).getId())) {
-            logger.error("Invalid {} parameter {}, different as sessionId {}", JahiaOAuthConstants.STATE, getRequiredParameter(parameters, JahiaOAuthConstants.STATE), httpServletRequest.getSession(false).getId());
+        // fail closed: a callback is accepted only for a login started in this session, with its state
+        List<String> stateValues = parameters.get(JahiaOAuthConstants.STATE);
+        String state = stateValues == null || stateValues.isEmpty() ? null : stateValues.get(0);
+        if (!OidcState.consume(httpServletRequest.getSession(false), state)) {
+            logger.warn("OIDC callback rejected: the {} parameter is missing or does not match a login started in this session", JahiaOAuthConstants.STATE);
             return ActionResult.BAD_REQUEST;
         }
 

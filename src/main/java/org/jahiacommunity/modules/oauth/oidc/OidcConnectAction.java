@@ -42,6 +42,9 @@ public class OidcConnectAction extends Action {
             logger.error("Connector configuration not found for site {}", renderContext.getSite().getSiteKey());
             return ActionResult.BAD_REQUEST;
         }
-        return new ActionResult(HttpServletResponse.SC_OK, jahiaOAuthService.getAuthorizationUrl(connectConfig, httpServletRequest.getSession(false).getId()), true, null);
+        // jahia-oauth sends its second argument as the OAuth state: a random value bound to the
+        // session, never the session id itself
+        String state = OidcState.create(httpServletRequest.getSession(true));
+        return new ActionResult(HttpServletResponse.SC_OK, jahiaOAuthService.getAuthorizationUrl(connectConfig, state), true, null);
     }
 }
