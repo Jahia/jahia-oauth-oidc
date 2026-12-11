@@ -104,4 +104,27 @@ describe('OIDC return modes', () => {
         assertOnPage('home');
         assertLoggedInWithMappedClaims(KEYCLOAK_USER);
     });
+
+    it('Should ignore a protocol-relative return cookie and fall back to the homepage', () => {
+        // "//host" starts with "/" but a browser resolves it to another host.
+        const cookieName = 'oidcReturnTo';
+        configureOidcConnector({
+            siteKey,
+            clientId: CLIENT_NO_PKCE.clientId,
+            clientSecret: CLIENT_NO_PKCE.clientSecret,
+            authentication: 'basic',
+            withPKCE: false,
+            returnMode: 'cookie',
+            returnCookie: cookieName
+        });
+
+        cy.visit(pageUrl(siteKey, 'oidc'));
+        cy.setCookie(cookieName, '//other.invalid/');
+
+        cy.visit(actionUrl(siteKey, 'oidc', 'oidc-connect'));
+        loginAtKeycloak(KEYCLOAK_USER.username, KEYCLOAK_USER.password);
+
+        assertOnPage('home');
+        assertLoggedInWithMappedClaims(KEYCLOAK_USER);
+    });
 });
