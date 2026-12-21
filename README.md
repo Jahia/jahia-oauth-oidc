@@ -18,6 +18,19 @@ This module is a generic implementation of OAuth protocol authentication.
 
 ![Jahia Authentication site settings](/docs/jahia-authentication.png "Jahia Authentication site settings")
 
+## Login entry URL
+The login starts on the `oidc-connect` action of a page of the site, such as
+`/cms/render/live/en/sites/digitall/home.oidc-connect.do`.
+
+* The action accepts a `redirect` parameter: the page to return to after the login, such as
+  `?redirect=%2Fsites%2Fdigitall%2Fhome%2Fnews.html`. It wins over the **Return mode**.
+* The value must be a path on this server under the context path. Any other value is ignored, and
+  the **Return mode** applies.
+* With jahia-authentication 2.2.0 or later, the connector gives this URL to other modules through
+  `LoginEntryService`. It points to the home page of the live site, in the default language of the
+  site. It is empty when the client ID, the authorization URL, the token URL or the callback URL is
+  missing.
+
 ## Mapper
 Once configuration is done, you can set up some mappers.
 

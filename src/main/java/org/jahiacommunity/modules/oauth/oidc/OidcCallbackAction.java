@@ -59,7 +59,8 @@ public class OidcCallbackAction extends Action {
         }
 
         // fail closed: a callback is accepted only for a login started in this session, with its state
-        if (!OidcState.consume(httpSession, firstValue(parameters, JahiaOAuthConstants.STATE))) {
+        Optional<OidcState.Login> login = OidcState.consume(httpSession, firstValue(parameters, JahiaOAuthConstants.STATE));
+        if (!login.isPresent()) {
             logger.warn("OIDC callback rejected: the {} parameter is missing or does not match a login started in this session", JahiaOAuthConstants.STATE);
             return ActionResult.BAD_REQUEST;
         }
@@ -78,9 +79,11 @@ public class OidcCallbackAction extends Action {
             String siteKey = renderContext.getSite().getSiteKey();
             ConnectorConfig connectorConfig = settingsService.getConnectorConfig(siteKey, OidcConnector.KEY);
             jahiaOAuthService.extractAccessTokenAndExecuteMappers(connectorConfig, token, httpSession.getId());
-            String returnUrl = resolveReturnUrl(httpServletRequest, renderContext, connectorConfig, siteKey);
-            // site query param is mandatory for the SSOValve in jahia-authentication module
-            return new ActionResult(HttpServletResponse.SC_OK, returnUrl + (StringUtils.contains(returnUrl, "?") ? "&" : "?") + "site=" + siteKey, true, null);
+            String returnUrl = login.get().getReturnPath().orElse(null);
+            if (returnUrl == null) {
+                returnUrl = resolveReturnUrl(httpServletRequest, renderContext, connectorConfig, siteKey);
+            }
+            return new ActionResult(HttpServletResponse.SC_OK, withSiteParameter(returnUrl, siteKey), true, null);
         } catch (OAuthResponseException e) {
             // the identity provider refused the code (invalid, expired or replayed): an expected,
             // caller-triggered outcome, logged without its stack trace
@@ -122,6 +125,17 @@ public class OidcCallbackAction extends Action {
             return null;
         }
         return cookieRedirect;
+    }
+
+    /**
+     * Adds the {@code site} parameter, which the SSOValve of jahia-authentication needs to log the
+     * user in, to the query of the URL, before its fragment.
+     */
+    static String withSiteParameter(String url, String siteKey) {
+        int hash = url.indexOf('#');
+        String base = hash < 0 ? url : url.substring(0, hash);
+        String fragment = hash < 0 ? "" : url.substring(hash);
+        return base + (base.contains("?") ? "&" : "?") + "site=" + siteKey + fragment;
     }
 
     private static String firstValue(Map<String, List<String>> parameters, String name) {
