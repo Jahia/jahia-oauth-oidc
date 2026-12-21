@@ -4,10 +4,13 @@ import java.net.URI;
 import java.net.URISyntaxException;
 
 /**
- * Validates a return target that comes from the browser (the return cookie): only a path on this
- * server is accepted, never a URL that a browser would resolve to another host.
+ * Validates a return target that comes from the browser (the return cookie or the {@code redirect}
+ * parameter): only a path on this server is accepted, never a URL that a browser would resolve to
+ * another host.
  */
 public final class ReturnPath {
+    static final int MAX_LENGTH = 2048;
+
     private ReturnPath() {
     }
 
@@ -37,5 +40,32 @@ public final class ReturnPath {
         } catch (URISyntaxException e) {
             return false;
         }
+    }
+
+    /**
+     * The rule jahia-authentication applies to the return URL of a login entry: a local path that
+     * starts with the context path and cannot leave it.
+     *
+     * @param value       the candidate return target
+     * @param contextPath the context path of the request, empty at the root
+     * @return true when the value is a local path under the context path, with no space, no
+     * {@code .} or {@code ..} segment and at most {@value #MAX_LENGTH} characters
+     */
+    public static boolean isPathUnderContext(String value, String contextPath) {
+        if (!isLocalPath(value) || value.length() > MAX_LENGTH || !value.startsWith(contextPath + "/")
+                || value.indexOf(' ') >= 0) {
+            return false;
+        }
+        String path = value.split("[?#]", 2)[0];
+        for (String segment : path.split("/", -1)) {
+            // browsers read %2e as a dot; Tomcat reads "..;x" as ".."
+            String name = segment.replaceAll("(?i)%2e", ".");
+            int semicolon = name.indexOf(';');
+            name = semicolon < 0 ? name : name.substring(0, semicolon);
+            if (".".equals(name) || "..".equals(name)) {
+                return false;
+            }
+        }
+        return true;
     }
 }
